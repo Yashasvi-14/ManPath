@@ -1,0 +1,199 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/geist';
+
+/*
+  ManPath design tokens
+  ---------------------
+  Semantic variables are defined once per color scheme and mapped into
+  Tailwind below, so components use names like `bg-surface` or `text-ink-soft`
+  and never reference a raw hex value. Dark mode follows the system setting.
+
+  "raise" and "lower" describe how a factor moves the estimated score. They
+  avoid red/green so a lower contribution never reads as a verdict, and they
+  must always be paired with a sign or label (never color alone).
+*/
+
+:root {
+  color-scheme: light;
+
+  --canvas: #f5f8f7;
+  --surface: #ffffff;
+  --sunken: #ecf1ef;
+
+  --ink: #12201d;
+  --ink-soft: #3f504c;
+  --ink-faint: #5c6d69;
+
+  --line: #dce3e0;
+  --line-strong: #c3cecb;
+
+  --accent: #0e7a6b;
+  --accent-hover: #0b665a;
+  --accent-soft: #e3f3f0;
+  --accent-ink: #0b6155;
+  --on-accent: #ffffff;
+
+  --raise: #09695d;
+  --raise-soft: #e3f3f0;
+  --lower: #a85410;
+  --lower-soft: #fbeddc;
+
+  --danger: #b3261e;
+  --danger-soft: #fcebe9;
+
+  --focus: #0e7a6b;
+  --overlay: rgb(18 32 29 / 0.45);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --canvas: #0b1312;
+    --surface: #111b19;
+    --sunken: #0e1716;
+
+    --ink: #e4edea;
+    --ink-soft: #b3c2be;
+    --ink-faint: #8d9e9a;
+
+    --line: #1f2d2a;
+    --line-strong: #2e413d;
+
+    --accent: #3fbba8;
+    --accent-hover: #5ccdbb;
+    --accent-soft: #12302b;
+    --accent-ink: #6fd6c5;
+    --on-accent: #062320;
+
+    --raise: #4cc9b4;
+    --raise-soft: #12302b;
+    --lower: #f2a760;
+    --lower-soft: #35240f;
+
+    --danger: #f28b82;
+    --danger-soft: #3a1715;
+
+    --focus: #5ccdbb;
+    --overlay: rgb(0 0 0 / 0.6);
+  }
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-faint: var(--ink-faint);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-on-accent: var(--on-accent);
+  --color-raise: var(--raise);
+  --color-raise-soft: var(--raise-soft);
+  --color-lower: var(--lower);
+  --color-lower-soft: var(--lower-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-overlay: var(--overlay);
+}
+
+@theme {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system,
+    'Segoe UI', Roboto, sans-serif;
+
+  /* Three radii, by role: small controls, content cards, large sheets. */
+  --radius-control: 0.5rem;
+  --radius-card: 0.75rem;
+  --radius-sheet: 1.25rem;
+
+  /* One type scale. Display is reserved for the single hero score. */
+  --text-display: 4.5rem;
+  --text-display--line-height: 1;
+  --text-display--letter-spacing: -0.045em;
+  --text-display--font-weight: 500;
+  --text-title: 1.75rem;
+  --text-title--line-height: 2.125rem;
+  --text-title--letter-spacing: -0.02em;
+  --text-title--font-weight: 600;
+  --text-heading: 1.125rem;
+  --text-heading--line-height: 1.625rem;
+  --text-heading--letter-spacing: -0.01em;
+  --text-heading--font-weight: 600;
+
+  /* Shadows are rare: only floating layers (sheets, popovers) use one. */
+  --shadow-float: 0 8px 30px rgb(10 25 22 / 0.14), 0 0 0 1px var(--line);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--accent-soft);
+    color: var(--ink);
+  }
+
+  button,
+  [role='button'],
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Honour the system setting: no transitions or animations. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Motion only answers an action (opening a sheet); nothing is decorative. */
+@theme {
+  --animate-sheet-in: sheet-in 220ms var(--ease-out-soft);
+  --animate-fade-in: fade-in 150ms ease-out;
+
+  @keyframes sheet-in {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
