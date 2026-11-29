@@ -18,6 +18,7 @@ type Assert<_Condition extends true> = true
 
 export type ContractChecks = [
   // Requests: exact.
+  Assert<Equal<T.AuthConfigResponse, S['AuthConfigResponse']>>,
   Assert<Equal<T.PredictionRequest, S['PredictionRequest']>>,
   Assert<Equal<T.RegisterRequest, S['RegisterRequest']>>,
   Assert<Equal<T.ChatMessageRequest, S['ChatMessageRequest']>>,

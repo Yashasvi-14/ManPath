@@ -1,15 +1,19 @@
 /// <reference types="node" />
 /**
  * Live end-to-end journey: the real UI (real routes, forms, API client) against a running backend,
- * with no network stubs.
+ * with no network stubs. It adapts to the server's EMAIL_VERIFICATION_REQUIRED setting (GET /auth/config):
  *
- *   register -> emailed verification link -> verify -> sign in -> dashboard (empty)
- *   -> assessment #1 -> result -> dashboard -> assessment #2 -> dashboard (change vs previous)
+ *   verification required: register -> emailed link -> verify -> sign in -> dashboard (empty)
+ *   verification bypassed: register -> signed in automatically -> dashboard (empty), no email involved
  *
- * In development the backend prints the verification link to its console instead of sending email,
- * so this test needs the path of the file that console output is written to:
+ *   then, in both modes: assessment #1 -> result -> dashboard -> assessment #2 -> dashboard (change vs previous)
+ *
+ * In development the backend prints the verification link to its console instead of sending email, so
+ * when verification is required this test needs the path of the file that console output is written to:
  *
  *   MANPATH_TEST_BACKEND_LOG=/path/to/backend.log npm run test:live
+ *
+ * When verification is bypassed no log is needed; opt in with MANPATH_TEST_JOURNEY=1 instead.
  *
  * It creates a new throwaway user and two assessments each run: use a development database only.
  */
@@ -28,7 +32,9 @@ import { formatNumber } from '@/lib/format'
 import { renderApp } from '@/test/render'
 import type { PredictionRequest } from '@/api/types'
 
-const LOG = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.MANPATH_TEST_BACKEND_LOG
+const ENV = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env
+const LOG = ENV?.MANPATH_TEST_BACKEND_LOG
+const OPTED_IN = Boolean(LOG) || ENV?.MANPATH_TEST_JOURNEY === '1'
 
 type User = ReturnType<typeof userEvent.setup>
 
@@ -55,7 +61,7 @@ async function fillAssessment(user: User, v: { usage: string; sleep: string; str
   await user.click(screen.getByRole('button', { name: 'Get my estimate' }))
 }
 
-describe.skipIf(!LOG)('live journey', () => {
+describe.skipIf(!OPTED_IN)('live journey', () => {
   let journey: { email: string; password: string } | null = null
 
   beforeAll(() => configure({ asyncUtilTimeout: 10_000 }))
@@ -70,6 +76,10 @@ describe.skipIf(!LOG)('live journey', () => {
     journey = { email, password }
     const user = userEvent.setup()
 
+    const { email_verification_required: verificationRequired } = await authService.getConfig()
+    const emailedLinks = () => (LOG ? [...readFileSync(LOG, 'utf-8').matchAll(/verify-email\?token=([A-Za-z0-9_-]+)/g)] : [])
+    const linksBefore = emailedLinks().length
+
     // 1. Register through the form.
     renderApp('/register')
     await user.type(await screen.findByLabelText('Full name'), 'Journey Tester')
@@ -77,24 +87,34 @@ describe.skipIf(!LOG)('live journey', () => {
     await user.type(screen.getByLabelText('Password'), password)
     await user.type(screen.getByLabelText('Confirm password'), password)
     await user.click(screen.getByRole('button', { name: 'Create account' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Check your email' })).toBeInTheDocument()
 
-    // 2. Follow the emailed link (read from the backend's console output).
-    let token: string | undefined
-    await waitFor(() => {
-      const matches = [...readFileSync(LOG ?? '', 'utf-8').matchAll(/verify-email\?token=([A-Za-z0-9_-]+)/g)]
-      token = matches.at(-1)?.[1]
-      expect(token).toBeTruthy()
-    })
-    cleanup() // the emailed link opens a fresh page load
-    renderApp(`/verify-email?token=${token}`)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Email verified' })).toBeInTheDocument()
+    if (verificationRequired) {
+      if (!LOG) throw new Error('This server requires email verification: set MANPATH_TEST_BACKEND_LOG to its console log file.')
+      expect(await screen.findByRole('heading', { level: 1, name: 'Check your email' })).toBeInTheDocument()
 
-    // 3. Sign in.
-    await user.click(screen.getByRole('link', { name: 'Sign in' }))
-    await user.type(await screen.findByLabelText('Email'), email)
-    await user.type(screen.getByLabelText('Password'), password)
-    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+      // 2. Follow the emailed link (read from the backend's console output).
+      let token: string | undefined
+      await waitFor(() => {
+        token = emailedLinks().at(-1)?.[1]
+        expect(emailedLinks().length).toBeGreaterThan(linksBefore)
+        expect(token).toBeTruthy()
+      })
+      cleanup() // the emailed link opens a fresh page load
+      renderApp(`/verify-email?token=${token}`)
+      expect(await screen.findByRole('heading', { level: 1, name: 'Email verified' })).toBeInTheDocument()
+
+      // 3. Sign in.
+      await user.click(screen.getByRole('link', { name: 'Sign in' }))
+      await user.type(await screen.findByLabelText('Email'), email)
+      await user.type(screen.getByLabelText('Password'), password)
+      await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    } else {
+      // 2./3. Verification is bypassed: the account is active at once and the app signs straight in.
+      expect(await screen.findByRole('heading', { name: 'Take your first assessment' })).toBeInTheDocument()
+      expect(screen.queryByText('Check your email')).not.toBeInTheDocument()
+      if (LOG) await new Promise((resolve) => setTimeout(resolve, 300))
+      expect(emailedLinks()).toHaveLength(linksBefore) // and no verification email was generated
+    }
 
     // 4. A brand-new account sees an honest empty dashboard.
     expect(await screen.findByRole('heading', { name: 'Take your first assessment' })).toBeInTheDocument()

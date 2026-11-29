@@ -16,6 +16,8 @@ import { Input } from '@/components/ui/Input'
 import { PasswordInput } from '@/components/ui/PasswordInput'
 import { GoogleAuthButton, isGoogleSignInEnabled } from '@/features/auth/GoogleAuthButton'
 import { OrDivider } from '@/features/auth/OrDivider'
+import { useAuth } from '@/features/auth/useAuth'
+import { useAuthConfig } from '@/features/auth/useAuthConfig'
 
 /** Limits from the backend's RegisterRequest: name 2–150, password 12–128 characters. */
 const schema = z
@@ -39,6 +41,8 @@ const schema = z
 type Values = z.input<typeof schema>
 
 export default function RegisterPage() {
+  const { login } = useAuth()
+  const { emailVerificationRequired, isLoading: configLoading } = useAuthConfig()
   const [registeredEmail, setRegisteredEmail] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -56,7 +60,24 @@ export default function RegisterPage() {
     setFormError(null)
     try {
       await authService.register({ full_name, email, password })
-      setRegisteredEmail(email)
+
+      if (emailVerificationRequired) {
+        setRegisteredEmail(email)
+        return
+      }
+
+      // The server activates accounts immediately, so sign straight in; the route guard then opens the dashboard.
+      // If that fails the registration may not have created an account (the server answers the same either way
+      // for an email that is already taken), so the message doesn't claim one exists.
+      try {
+        await login(email, password)
+      } catch (signInError) {
+        setFormError(
+          signInError instanceof ApiError && signInError.status === 401
+            ? "We couldn't sign you in automatically. If you already have an account with this email, sign in instead."
+            : toErrorMessage(signInError),
+        )
+      }
     } catch (error) {
       if (error instanceof ApiError && error.status === 422) {
         let mapped = false
@@ -115,7 +136,7 @@ export default function RegisterPage() {
 
           {formError ? <Callout tone="danger">{formError}</Callout> : null}
 
-          <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
+          <Button type="submit" size="lg" className="w-full" loading={isSubmitting || configLoading}>
             Create account
           </Button>
         </form>

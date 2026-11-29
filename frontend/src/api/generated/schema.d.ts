@@ -72,6 +72,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Auth Config
+         * @description Lets clients match the server's email-verification mode instead of guessing it.
+         */
+        get: operations["auth_config_auth_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/register": {
         parameters: {
             query?: never;
@@ -348,6 +368,14 @@ export interface components {
              */
             created_at: string;
             explanation?: components["schemas"]["AssessmentExplanation"] | null;
+        };
+        /**
+         * AuthConfigResponse
+         * @description Public settings the sign-up and sign-in screens need to behave consistently with the server.
+         */
+        AuthConfigResponse: {
+            /** Email Verification Required */
+            email_verification_required: boolean;
         };
         /** CategoricalDataPoint */
         CategoricalDataPoint: {
@@ -762,6 +790,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    auth_config_auth_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthConfigResponse"];
                 };
             };
         };

@@ -3,7 +3,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { clearSession, getSession } from '@/api/session'
 import { emptyOverview } from '@/test/fixtures'
-import { jsonResponse, stubApi } from '@/test/helpers'
+import { calledPaths, jsonResponse, makeJwt, stubApi } from '@/test/helpers'
 import { renderApp, signIn } from '@/test/render'
 
 afterEach(() => {
@@ -59,4 +59,26 @@ describe('route guards', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument()
     await waitFor(() => expect(getSession()).toBeNull())
   })
+
+  it("discards the previous person's cached data when a session ends, so the next sign-in starts clean", async () => {
+    signIn()
+    const fetchMock = stubApi({
+      'GET /analytics/overview': () => jsonResponse(200, emptyOverview()),
+      'POST /auth/logout': () => jsonResponse(200, { message: 'Logged out successfully' }),
+      'POST /auth/login': () => jsonResponse(200, { access_token: makeJwt(900), refresh_token: 'r-2', token_type: 'bearer' }),
+      'GET /auth/config': () => jsonResponse(200, { email_verification_required: true }),
+    })
+    renderApp('/dashboard', { staleTime: Infinity }) // so that anything left in the cache would be reused
+    const user = userEvent.setup()
+    await screen.findByRole('heading', { name: 'Take your first assessment' })
+
+    await user.click(screen.getByRole('button', { name: /sign out/i }))
+    await user.type(await screen.findByLabelText('Email'), 'next@example.com')
+    await user.type(screen.getByLabelText('Password'), 'another-password')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    await screen.findByRole('heading', { name: 'Take your first assessment' })
+    expect(calledPaths(fetchMock).filter((path) => path === '/analytics/overview')).toHaveLength(2) // fetched again, not reused
+  })
 })
+

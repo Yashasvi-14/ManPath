@@ -1,6 +1,7 @@
 import type { PredictionRequest } from '@/api/types'
 
 export const queryKeys = {
+  authConfig: ['auth', 'config'] as const,
   simulation: (request: PredictionRequest) => ['simulation', request] as const,
   analytics: ['analytics', 'overview'] as const,
   assessments: {

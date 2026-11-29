@@ -84,6 +84,11 @@ describe.skipIf(!EMAIL || !PASSWORD)(`live API at ${env.apiBaseUrl}`, () => {
     clearSession()
   })
 
+  it('reports the email-verification mode without authentication (GET /auth/config)', async () => {
+    const config = await authService.getConfig()
+    expect(typeof config.email_verification_required).toBe('boolean')
+  })
+
   it('stores a token pair on sign-in', () => {
     const session = getSession()
     expect(session?.accessToken.split('.')).toHaveLength(3)

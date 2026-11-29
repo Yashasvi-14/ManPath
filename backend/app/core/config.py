@@ -17,6 +17,10 @@ class Settings(BaseSettings):
 
     refresh_token_expire_days: int = 30
 
+    # Secure default. Set EMAIL_VERIFICATION_REQUIRED=false only for development or demos: accounts are
+    # then activated at registration and no verification email is generated or sent.
+    email_verification_required: bool = True
+
     google_client_id: str | None = None
 
     gemini_api_key: str | None = None

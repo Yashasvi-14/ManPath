@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.security import hash_password, verify_password
 from app.models.user import User
 from app.models.email_verification_token import EmailVerificationToken
@@ -33,29 +34,37 @@ def register_user(
     if existing_user:
         return
 
-    raw_token = secrets.token_urlsafe(32)
-    token_hash = hashlib.sha256(
-        raw_token.encode("utf-8")
-    ).hexdigest()
-
-    expires_at = datetime.now(timezone.utc) + timedelta(
-        minutes=VERIFICATION_TOKEN_EXPIRY_MINUTES
-    )
+    verification_required = settings.email_verification_required
+    now = datetime.now(timezone.utc)
 
     user = User(
         email=normalized_email,
         hashed_password=hash_password(password),
         full_name=full_name.strip(),
-        is_active=False,
-        email_verified_at=None,
+        # With verification bypassed the account is usable immediately; otherwise it stays
+        # inactive until the emailed link is used.
+        is_active=not verification_required,
+        email_verified_at=None if verification_required else now,
     )
 
-    verification_token = EmailVerificationToken(
-        token_hash=token_hash,
-        expires_at=expires_at,
-    )
+    raw_token = None
 
-    user.email_verification_tokens.append(verification_token)
+    if verification_required:
+        raw_token = secrets.token_urlsafe(32)
+        token_hash = hashlib.sha256(
+            raw_token.encode("utf-8")
+        ).hexdigest()
+
+        expires_at = now + timedelta(
+            minutes=VERIFICATION_TOKEN_EXPIRY_MINUTES
+        )
+
+        verification_token = EmailVerificationToken(
+            token_hash=token_hash,
+            expires_at=expires_at,
+        )
+
+        user.email_verification_tokens.append(verification_token)
 
     try:
         db.add(user)
@@ -66,8 +75,9 @@ def register_user(
         # Handles concurrent registration attempts for the same email.
         return
 
-    # Send only after the database transaction succeeds.
-    send_verification_email(normalized_email, raw_token)
+    # Send only after the database transaction succeeds, and only when verification is required.
+    if raw_token is not None:
+        send_verification_email(normalized_email, raw_token)
 
 
 def authenticate_user(
@@ -87,7 +97,25 @@ def authenticate_user(
     if not verify_password(password, user.hashed_password):
         return None
 
-    if not user.is_active or user.email_verified_at is None:
+    if settings.email_verification_required:
+        if not user.is_active or user.email_verified_at is None:
+            return None
+
+        return user
+
+    # Verification is bypassed.
+    if user.email_verified_at is None:
+        # The account registered while verification was required and never completed it. The
+        # password has just been proven, so activate it now. Access and refresh tokens are only
+        # honoured for active users, so merely skipping the check would issue tokens that fail.
+        # The caller commits this change together with the new refresh token.
+        user.is_active = True
+        user.email_verified_at = datetime.now(timezone.utc)
+        return user
+
+    if not user.is_active:
+        # A verified account that is inactive has been deactivated; bypassing verification
+        # must never re-enable it.
         return None
 
     return user

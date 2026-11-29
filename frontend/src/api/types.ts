@@ -205,6 +205,11 @@ export interface MessageResponse {
   message: string
 }
 
+/** Public server settings (GET /auth/config). */
+export interface AuthConfigResponse {
+  email_verification_required: boolean
+}
+
 export interface TokenResponse {
   access_token: string
   refresh_token: string

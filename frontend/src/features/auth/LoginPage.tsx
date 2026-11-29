@@ -15,6 +15,7 @@ import { PasswordInput } from '@/components/ui/PasswordInput'
 import { GoogleAuthButton, isGoogleSignInEnabled } from '@/features/auth/GoogleAuthButton'
 import { OrDivider } from '@/features/auth/OrDivider'
 import { useAuth } from '@/features/auth/useAuth'
+import { useAuthConfig } from '@/features/auth/useAuthConfig'
 
 const schema = z.object({
   email: z.string().trim().min(1, 'Enter your email address.').pipe(z.email('Enter a valid email address, like name@example.com.')),
@@ -24,11 +25,14 @@ type Values = z.input<typeof schema>
 
 // The backend answers 401 for an unknown email, a wrong password AND an unverified email
 // (deliberately, so it never reveals which accounts exist). The message has to cover all three.
-const INVALID_CREDENTIALS =
+const INVALID_CREDENTIALS_VERIFIED =
   "That email and password don't match, or the email address hasn't been verified yet. Check your inbox for the verification link."
+// When the server doesn't require verification, an unverified account can't be the reason.
+const INVALID_CREDENTIALS = "That email and password don't match."
 
 export default function LoginPage() {
   const { login } = useAuth()
+  const { emailVerificationRequired } = useAuthConfig()
   const [formError, setFormError] = useState<string | null>(null)
   const sessionEnded = peekSessionNotice() === 'expired'
 
@@ -44,7 +48,13 @@ export default function LoginPage() {
       // Success flips the session; the route guard then moves the person to where they were headed.
       await login(email, password)
     } catch (error) {
-      setFormError(error instanceof ApiError && error.status === 401 ? INVALID_CREDENTIALS : toErrorMessage(error))
+      setFormError(
+        error instanceof ApiError && error.status === 401
+          ? emailVerificationRequired
+            ? INVALID_CREDENTIALS_VERIFIED
+            : INVALID_CREDENTIALS
+          : toErrorMessage(error),
+      )
     }
   })
 

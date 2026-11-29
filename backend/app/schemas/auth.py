@@ -29,6 +29,12 @@ class RegisterResponse(BaseModel):
     message: str
 
 
+class AuthConfigResponse(BaseModel):
+    """Public settings the sign-up and sign-in screens need to behave consistently with the server."""
+
+    email_verification_required: bool
+
+
 class VerifyEmailRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

@@ -1,12 +1,15 @@
 import { api } from '@/api/client'
 import { clearSession, getSession, setSession } from '@/api/session'
-import type { MessageResponse, RegisterRequest, TokenResponse } from '@/api/types'
+import type { AuthConfigResponse, MessageResponse, RegisterRequest, TokenResponse } from '@/api/types'
 
 function storeTokens(tokens: TokenResponse): void {
   setSession({ accessToken: tokens.access_token, refreshToken: tokens.refresh_token })
 }
 
 export const authService = {
+  /** Public: tells the sign-up and sign-in screens how the server treats email verification. */
+  getConfig: (signal?: AbortSignal) => api.get<AuthConfigResponse>('/auth/config', { auth: false, signal }),
+
   /** Always resolves with a generic message; the backend never reveals whether an email exists. */
   register: (body: RegisterRequest) =>
     api.post<MessageResponse>('/auth/register', body, { auth: false }),

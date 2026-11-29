@@ -10,10 +10,11 @@ import { makeJwt } from '@/test/helpers'
 type Entry = string | { pathname: string; state?: unknown }
 
 /** Render the real route table, as the browser would, starting at `entry`. */
-export function renderApp(entry: Entry, options: { strict?: boolean } = {}) {
+/** `staleTime` defaults to 0 (always refetch); raise it to prove cached data is reused or discarded. */
+export function renderApp(entry: Entry, options: { strict?: boolean; staleTime?: number } = {}) {
   const router = createMemoryRouter(routes, { initialEntries: [entry] })
   const app = (
-    <Providers client={new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } })}>
+    <Providers client={new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, staleTime: options.staleTime ?? 0 } } })}>
       <RouterProvider router={router} />
     </Providers>
   )

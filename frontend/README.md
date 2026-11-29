@@ -46,6 +46,7 @@ npm run test:live
   What-if and the Assistant against the stored data. The Assistant step passes whether the model answers or the backend
   reports it unavailable (for example with no Gemini key); what it asserts is that the message is saved and reloads.
 
+When the server bypasses verification the journey needs no log file: set `MANPATH_TEST_JOURNEY=1` instead.
 Either suite is skipped when its variables are not set, so `npm test` stays hermetic.
 
 ## Configuration
@@ -74,7 +75,11 @@ src/
   (Web Locks), and skipped when another tab already rotated the tokens.
 - **Re-registering an existing email does nothing**, so an expired verification link cannot be re-sent. The UI does not promise a resend.
 - **No `/auth/me`.** The app cannot show the user's name or email.
-- **Unverified and wrong-password logins both return 401**, and there is no resend-verification endpoint.
+- **Email verification is a server setting** (`EMAIL_VERIFICATION_REQUIRED`, default `true`). The app asks `GET /auth/config`
+  (`features/auth/useAuthConfig.ts` is the only place that decides this) and assumes verification is required if it can't find
+  out. When bypassed, registration signs the new account straight in and the check-your-email screen is skipped.
+- **When verification is required, unverified and wrong-password logins both return 401**, and there is no resend-verification
+  endpoint. The UI does not promise a resend.
 - **`POST /predict` returns no assessment id**; the result screen renders from the response itself.
 - **Simulation difference is against the model baseline**, not the user's latest score; no contributions are returned.
 - **Chat saves the user message before calling the model**, so a 503 still leaves that message in history.

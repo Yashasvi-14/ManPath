@@ -2,8 +2,10 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.schemas.auth import (
+    AuthConfigResponse,
     RegisterRequest,
     RegisterResponse,
     VerifyEmailRequest,
@@ -28,6 +30,14 @@ from app.services.auth_service import authenticate_google_user
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
+@router.get("/config", response_model=AuthConfigResponse)
+def auth_config():
+    """Lets clients match the server's email-verification mode instead of guessing it."""
+    return AuthConfigResponse(
+        email_verification_required=settings.email_verification_required,
+    )
+
+
 @router.post(
     "/register",
     response_model=RegisterResponse,
@@ -44,12 +54,16 @@ def register(
         full_name=request.full_name,
     )
 
-    return RegisterResponse(
-        message=(
+    if settings.email_verification_required:
+        message = (
             "If registration can be completed, "
             "a verification email will be sent."
         )
-    )
+    else:
+        # Still generic, so the response never reveals whether an account already existed.
+        message = "If registration can be completed, you can sign in now."
+
+    return RegisterResponse(message=message)
 
 
 @router.post("/login", response_model=LoginResponse)
