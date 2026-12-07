@@ -33,3 +33,10 @@ legacy_backup/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+
+# Local backups
+backend-backup/
+frontend-backup/
+
+# Private dataset
+student_mental_health.csv
